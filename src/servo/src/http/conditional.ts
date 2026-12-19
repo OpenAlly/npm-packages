@@ -24,6 +24,12 @@ export function isFresh(
 
     const opaque = opaqueTag(etag);
 
+    if (!ifNoneMatch.includes(",")) {
+      const tag = ifNoneMatch.trim();
+
+      return tag === "*" || opaqueTag(tag) === opaque;
+    }
+
     return ifNoneMatch
       .split(",")
       .some((tag) => {

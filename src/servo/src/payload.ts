@@ -7,7 +7,7 @@ import type {
 
 // Import Internal Dependencies
 import type { CacheControlOptions } from "./http/cacheControl.ts";
-import { contentEtag } from "./http/etag.ts";
+import { contentEtag, strongEtag } from "./http/etag.ts";
 import { DEFAULT_CONTENT_TYPE } from "./mime/contentTypes.ts";
 import { send } from "./send.ts";
 import { bytesEntry } from "./sources/bytesSource.ts";
@@ -61,13 +61,16 @@ export function sendPayload(
 
   const bytes = typeof body === "string" ? Buffer.from(body) : body;
 
+  // Only caller-owned bytes can be reused across requests.
+  const hash = typeof body === "string" ? strongEtag : contentEtag;
+
   return send(req, res, {
     dev,
     maxAge,
     private: isPrivate,
     immutable,
     entry: bytesEntry(bytes, {
-      etag: etag === true ? contentEtag(bytes) : etag || undefined
+      etag: etag === true ? hash(bytes) : etag || undefined
     }),
     contentType
   });

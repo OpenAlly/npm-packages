@@ -20,7 +20,9 @@ function entry(
     body(range) {
       return Readable.from([range === undefined ? kBody : kBody.slice(range.start, range.end + 1)]);
     },
-    async [Symbol.asyncDispose]() {},
+    async [Symbol.asyncDispose]() {
+      // The in-memory fixture owns no external resources.
+    },
     ...overrides
   };
 }
@@ -127,6 +129,26 @@ describe("send", () => {
 
     const cached = await server.request("/", { headers: { "if-none-match": "\"custom\"" } });
     assert.strictEqual(cached.status, 304);
+  });
+
+  it("should use the overridden Last-Modified for freshness and If-Range", async() => {
+    const modified = "Wed, 01 Jan 2025 00:00:00 GMT";
+    await using server = await serve(() => entry(), {
+      setHeaders(res) {
+        res.setHeader("Last-Modified", modified);
+      }
+    });
+
+    const cached = await server.request("/", {
+      headers: { "if-modified-since": modified }
+    });
+    assert.strictEqual(cached.status, 304);
+
+    const partial = await server.request("/", {
+      headers: { range: "bytes=1-3", "if-range": modified }
+    });
+    assert.strictEqual(partial.status, 206);
+    assert.strictEqual(partial.text, "123");
   });
 
   it("should answer HEAD without a body and close the entry", async() => {

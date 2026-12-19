@@ -204,7 +204,7 @@ async function readFully(
       offset += bytesRead;
     }
 
-    return buffer.subarray(0, offset);
+    return offset === length ? buffer : buffer.subarray(0, offset);
   }
   finally {
     await handle.close();

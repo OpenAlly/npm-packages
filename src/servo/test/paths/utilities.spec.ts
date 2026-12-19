@@ -85,6 +85,7 @@ describe("isDotfilePath", () => {
 
   it("should still detect dotfiles below .well-known", () => {
     assert.strictEqual(isDotfilePath(".well-known/.secret"), true);
+    assert.strictEqual(isDotfilePath(".well-known-extra/file"), true);
     assert.strictEqual(isDotfilePath("a/.well-known/x"), true);
   });
 

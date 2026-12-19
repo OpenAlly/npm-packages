@@ -1,3 +1,6 @@
+// CONSTANTS
+const kDotSegment = /(?:^|\/)\.{1,2}(?:\/|$)/;
+
 /**
  * Collapses `.`, `..` and empty segments of a relative POSIX path without
  * touching the filesystem. Leading `..` segments that cannot be collapsed are
@@ -6,6 +9,15 @@
 export function normalizePosix(
   relative: string
 ): string {
+  if (
+    relative !== "" &&
+    !relative.startsWith("/") &&
+    !relative.includes("//") &&
+    !kDotSegment.test(relative)
+  ) {
+    return relative;
+  }
+
   const segments: string[] = [];
   for (const segment of relative.split("/")) {
     if (

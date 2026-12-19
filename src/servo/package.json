@@ -12,6 +12,7 @@
   },
   "scripts": {
     "build": "tsc -b",
+    "benchmark": "node benchmark/handler.mjs",
     "prepublishOnly": "npm run test-export",
     "test-only": "node --test \"./test/**/*.spec.ts\"",
     "typecheck": "tsc --noEmit -p test/tsconfig.json",

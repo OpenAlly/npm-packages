@@ -6,7 +6,7 @@ import type {
 
 // Import Internal Dependencies
 import { acceptedEncodings } from "./http/acceptEncoding.ts";
-import { assertCacheControlOptions } from "./http/cacheControl.ts";
+import { cacheControl } from "./http/cacheControl.ts";
 import { decodePath, splitTarget } from "./paths/decodeRequestPath.ts";
 import { isDotfilePath } from "./paths/isDotfilePath.ts";
 import { safePath, type PathRejection } from "./paths/safePath.ts";
@@ -17,9 +17,9 @@ import {
   pass,
   redirectTo
 } from "./respond.ts";
-import { send, type SendOptions } from "./send.ts";
+import { kPreparedCache, send, type SendOptions } from "./send.ts";
 import { FileSystemSource } from "./sources/FileSystemSource.ts";
-import type { ServoEntry, ServoSource } from "./sources/types.ts";
+import type { ServoSource } from "./sources/types.ts";
 import type { Next, ServoHandler } from "./types.ts";
 
 // CONSTANTS
@@ -97,12 +97,6 @@ export interface ServoOptions extends Pick<
   onError?: (error: unknown, req: IncomingMessage, res: ServerResponse) => void;
 }
 
-interface Resolved {
-  entry: ServoEntry;
-  path: string;
-  encoding?: string;
-}
-
 /**
  * Creates a static file handler. `servo("./dist")` is shorthand for
  * `servo(new FileSystemSource("./dist"))`.
@@ -144,41 +138,66 @@ export function servo(
       .map(({ coding, suffix }) => [coding, suffix])
   );
   const codings = [...suffixByCoding.keys()];
-  const sendDefaults = { ...headerOptions, vary: codings.length > 0 };
-  assertCacheControlOptions(headerOptions);
+  const sendDefaults = {
+    ...headerOptions,
+    vary: codings.length > 0,
+    [kPreparedCache]: cacheControl(headerOptions)
+  };
 
-  function hiddenStatus(
+  /**
+   * Consecutive requests from the same browser often share this header.
+   * Keep only the last result. In-flight lookups retain their own array.
+   */
+  let previousHeader: string | undefined;
+  let previousCodings: readonly string[] = [];
+
+  function negotiate(
+    header: string | undefined
+  ): readonly string[] {
+    if (codings.length > 0 && header !== previousHeader) {
+      previousCodings = acceptedEncodings(header, codings);
+      previousHeader = header;
+    }
+
+    return previousCodings;
+  }
+
+  function isIgnored(
+    path: string
+  ): boolean {
+    return path !== "" && Boolean(ignore?.(path));
+  }
+
+  function dotfileStatus(
     path: string
   ): number | null {
     if (dotfiles !== "allow" && isDotfilePath(path)) {
       return dotfiles === "deny" ? 403 : 404;
-    }
-    if (path !== "" && ignore?.(path)) {
-      return 404;
     }
 
     return null;
   }
 
   /**
-   * The only way to reach `source`. A hidden path answers like a miss, and so
-   * do its variants, whose own names are checked too.
+   * The caller has checked the dotfile policy. Apply the ignore hook at
+   * lookup time as well as on the request, including for every variant.
    */
   async function lookup(
     path: string,
-    accepted: string[]
-  ): Promise<Resolved | "directory" | null> {
-    if (hiddenStatus(path) !== null) {
+    accepted: readonly string[]
+  ): Promise<SendOptions | "directory" | null> {
+    if (isIgnored(path)) {
       return null;
     }
 
     for (const coding of accepted) {
       const variantPath = `${path}${suffixByCoding.get(coding)}`;
-      const variant = hiddenStatus(variantPath) === null
+      const variant = dotfileStatus(variantPath) === null && !isIgnored(variantPath)
         ? await source.lookup(variantPath)
         : null;
       if (variant !== null && variant !== "directory") {
         return {
+          ...sendDefaults,
           entry: variant,
           path,
           encoding: coding
@@ -190,7 +209,7 @@ export function servo(
 
     return found === null || found === "directory"
       ? found
-      : { entry: found, path };
+      : { ...sendDefaults, entry: found, path };
   }
 
   function* fallbackPaths(
@@ -214,8 +233,8 @@ export function servo(
   async function resolve(
     path: string,
     hasTrailingSlash: boolean,
-    accepted: string[]
-  ): Promise<Resolved | "redirect" | null> {
+    accepted: readonly string[]
+  ): Promise<SendOptions | "redirect" | null> {
     const found = hasTrailingSlash
       ? "directory"
       : await lookup(path, accepted);
@@ -227,6 +246,10 @@ export function servo(
     }
 
     for (const candidate of fallbackPaths(path, found === "directory", hasTrailingSlash)) {
+      if (dotfileStatus(candidate) !== null) {
+        continue;
+      }
+
       const file = await lookup(candidate, accepted);
       if (file !== null && file !== "directory") {
         return file;
@@ -283,9 +306,9 @@ export function servo(
       return;
     }
 
-    const hidden = hiddenStatus(safe.path);
-    if (hidden !== null) {
-      end(res, hidden);
+    const hidden = dotfileStatus(safe.path);
+    if (hidden !== null || isIgnored(safe.path)) {
+      end(res, hidden ?? 404);
 
       return;
     }
@@ -293,17 +316,14 @@ export function servo(
     const resolved = await resolve(
       safe.path,
       safe.directory,
-      acceptedEncodings(req.headers["accept-encoding"], codings)
+      negotiate(req.headers["accept-encoding"])
     );
 
     if (resolved === "redirect") {
       redirectTo(res, `${mount}${encodePath(safe.path)}/${search}`);
     }
     else if (resolved !== null) {
-      await send(req, res, {
-        ...sendDefaults,
-        ...resolved
-      });
+      await send(req, res, resolved);
     }
     else if (onNoMatch === undefined) {
       pass(res, next);
