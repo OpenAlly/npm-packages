@@ -7,19 +7,32 @@ export class ErrImpl<E> {
   readonly err: true;
   readonly val: E;
 
-  private readonly _stack: string;
+  // Capture the creation site now, but let V8 defer formatting until first use.
+  #trace: Error | string;
+  declare private readonly _stack: string;
+
+  // Keep _stack enumerable for spread and JSON serialization.
+  static readonly #stackDescriptor = {
+    enumerable: true,
+    configurable: true,
+    get(this: ErrImpl<unknown>): string {
+      if (typeof this.#trace !== "string") {
+        const lines = this.#trace.stack?.split("\n") ?? [];
+        const start = /^\s*at (?:\S+\.)?Err \(/.test(lines[2] ?? "") ? 3 : 2;
+        this.#trace = lines.slice(start).join("\n");
+      }
+
+      return this.#trace;
+    }
+  };
 
   constructor(val: E) {
     this.ok = false;
     this.err = true;
     this.val = val;
+    this.#trace = new Error();
 
-    const stackLines = new Error().stack!.split("\n").slice(2);
-    if (stackLines && stackLines.length > 0 && stackLines[0].includes("Err")) {
-      stackLines.shift();
-    }
-
-    this._stack = stackLines.join("\n");
+    Object.defineProperty(this, "_stack", ErrImpl.#stackDescriptor);
   }
 
   unwrap(): never {

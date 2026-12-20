@@ -30,6 +30,11 @@ describe("Result", () => {
     });
   });
 
+  it("combines empty inputs into successful empty arrays", () => {
+    assert.deepEqual(Result.combine([]).unwrap(), []);
+    assert.deepEqual(Result.combineWithAllErrors([]).unwrap(), []);
+  });
+
   describe("combine", () => {
     it("should combine an array of Ok into an Ok of array", () => {
       const result = Result.combine([Result.Ok(1), Result.Ok("foo"), Result.Ok(true)]);
@@ -39,12 +44,14 @@ describe("Result", () => {
     });
 
     it("should short-circuit on the first Err", () => {
+      const first = Result.Err("oops");
       const result = Result.combine([
         Result.Ok(1),
-        Result.Err("oops"),
+        first,
         Result.Err("never reached")
       ]);
 
+      assert.strictEqual(result, first);
       assert.strictEqual(result.err, true);
       assert.strictEqual(result.val, "oops");
     });
@@ -62,7 +69,9 @@ describe("Result", () => {
       const result = Result.combineWithAllErrors([
         Result.Ok(1),
         Result.Err("first"),
-        Result.Err("second")
+        Result.Ok(2),
+        Result.Err("second"),
+        Result.Ok(3)
       ]);
 
       assert.strictEqual(result.err, true);

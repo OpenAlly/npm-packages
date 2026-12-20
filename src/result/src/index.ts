@@ -52,16 +52,23 @@ export function isResult<T = any, E = any>(
 export function combine<const T extends readonly Result<any, any>[]>(
   results: T
 ): CombineResults<T> {
-  const values: unknown[] = [];
+  let values: unknown[] | undefined;
+  let count = 0;
 
   for (const result of results) {
     if (result.err) {
       return result;
     }
-    values.push(result.val);
+    // oxlint-disable-next-line unicorn/no-new-array -- Preallocate without initializing each slot.
+    values ??= new Array(results.length);
+    values[count++] = result.val;
   }
 
-  return Ok(values) as CombineResults<T>;
+  if (values && count < values.length) {
+    values.length = count;
+  }
+
+  return Ok(values ?? []) as CombineResults<T>;
 }
 
 /**
@@ -71,19 +78,28 @@ export function combine<const T extends readonly Result<any, any>[]>(
 export function combineWithAllErrors<const T extends readonly Result<any, any>[]>(
   results: T
 ): CombineResultsWithAllErrors<T> {
-  const values: unknown[] = [];
-  const errors: unknown[] = [];
+  let values: unknown[] | undefined;
+  let errors: unknown[] | undefined;
+  let count = 0;
 
   for (const result of results) {
     if (result.err) {
+      errors ??= [];
       errors.push(result.val);
     }
-    else {
-      values.push(result.val);
+    else if (!errors) {
+      // oxlint-disable-next-line unicorn/no-new-array -- Preallocate without initializing each slot.
+      values ??= new Array(results.length);
+      values[count++] = result.val;
     }
   }
 
-  return (
-    errors.length > 0 ? Err(errors) : Ok(values)
-  ) as CombineResultsWithAllErrors<T>;
+  if (errors) {
+    return Err(errors) as CombineResultsWithAllErrors<T>;
+  }
+  if (values && count < values.length) {
+    values.length = count;
+  }
+
+  return Ok(values ?? []) as CombineResultsWithAllErrors<T>;
 }

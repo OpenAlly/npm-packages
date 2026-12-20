@@ -21,6 +21,23 @@ describe("Err", () => {
     assert.ok(typeof result.stack === "string");
   });
 
+  test("stack keeps the creation site across reads, serialization and unwrap", () => {
+    function createFailure() {
+      return Err("oops");
+    }
+
+    const result = createFailure();
+    const stack = result.stack;
+    assert.match(stack, /^\[object Object\]\n\s+at createFailure /);
+    assert.strictEqual(result.stack, stack);
+    const frames = JSON.parse(JSON.stringify(result))._stack;
+    assert.strictEqual(stack, `[object Object]\n${frames}`);
+    assert.throws(
+      () => result.unwrap(),
+      { message: `Tried to unwrap Error: oops\n${frames}` }
+    );
+  });
+
   test("unwrap", () => {
     assert.throws(
       () => Err(new Error("oops")).unwrap(),
