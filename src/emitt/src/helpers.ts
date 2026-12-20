@@ -18,7 +18,7 @@ export function once<
   event: E,
   options?: AbortOptions
 ): Promise<Parameters<Events[E]>> {
-  const { signal } = options ?? {};
+  const signal = options?.signal;
 
   if (signal?.aborted) {
     return Promise.reject(abortError(signal));
@@ -51,13 +51,14 @@ export async function* on<
   event: E,
   options?: AbortOptions
 ): AsyncGenerator<Parameters<Events[E]>, void, void> {
-  const { signal } = options ?? {};
+  const signal = options?.signal;
 
   if (signal?.aborted) {
     throw abortError(signal);
   }
 
-  const queue: Parameters<Events[E]>[] = [];
+  const queue: (Parameters<Events[E]> | undefined)[] = [];
+  let head = 0;
   let pendingResolve: (() => void) | null = null;
   let pendingReject: unknown = null;
 
@@ -83,7 +84,19 @@ export async function* on<
   try {
     while (true) {
       while (queue.length > 0) {
-        yield queue.shift()!;
+        const args = queue[head]!;
+        queue[head++] = undefined;
+        if (head === queue.length) {
+          queue.length = 0;
+          head = 0;
+        }
+        else if (head >= 1024 && head * 2 >= queue.length) {
+          // Bound unused space when the producer keeps the queue nonempty.
+          queue.copyWithin(0, head);
+          queue.length -= head;
+          head = 0;
+        }
+        yield args;
       }
       if (pendingReject) {
         throw pendingReject;

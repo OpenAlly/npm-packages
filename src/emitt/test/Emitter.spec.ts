@@ -13,6 +13,37 @@ type Events = {
 };
 
 describe("Emitter", () => {
+  it("isolates nested emissions from changes to active listener lists", () => {
+    const emitter = new Emitter<Events>();
+    const calls: string[] = [];
+    function last() {
+      calls.push("last");
+    }
+    let nested = false;
+    emitter.on("bar", () => {
+      calls.push("first");
+      if (!nested) {
+        nested = true;
+        emitter.emit("bar");
+        emitter.prependListener("bar", () => calls.push("new"));
+        emitter.emit("bar");
+      }
+      else {
+        emitter.off("bar", last);
+      }
+    });
+    emitter.on("bar", () => calls.push("middle"));
+    emitter.on("bar", last);
+
+    emitter.emit("bar");
+    assert.deepStrictEqual(calls, [
+      "first",
+      "first", "middle", "last",
+      "new", "first", "middle",
+      "middle", "last"
+    ]);
+  });
+
   it("should call a registered listener with emit() args", () => {
     const emitter = new Emitter<Events>();
     let received: [number, string] | null = null;
