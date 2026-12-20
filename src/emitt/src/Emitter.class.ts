@@ -7,7 +7,11 @@ import type {
 type RawListener = ((...args: any[]) => void) & {
   listener?: (...args: any[]) => void;
 };
-type ListenerSlot = RawListener | RawListener[];
+interface ListenerGroup {
+  listeners: RawListener[];
+  depth: number;
+}
+type ListenerSlot = RawListener | ListenerGroup;
 
 const kDefaultMaxListeners = 10;
 
@@ -17,36 +21,46 @@ export class Emitter<
   #events: Record<string | symbol, ListenerSlot> = Object.create(null);
   #maxListeners = kDefaultMaxListeners;
 
+  #writableListeners(event: string | symbol, group: ListenerGroup): RawListener[] {
+    if (group.depth === 0) {
+      return group.listeners;
+    }
+
+    // Active emissions keep their snapshot. Nested emits see the new group.
+    const listeners = group.listeners.slice();
+    this.#events[event] = { listeners, depth: 0 };
+
+    return listeners;
+  }
+
   #addListener(
     event: string | symbol,
     listener: RawListener,
     prepend: boolean
   ): this {
     const existing = this.#events[event];
+    let count = 1;
 
     if (existing === undefined) {
       this.#events[event] = listener;
     }
     else if (typeof existing === "function") {
-      this.#events[event] = prepend ?
-        [listener, existing] :
-        [existing, listener];
-    }
-    else if (prepend) {
-      existing.unshift(listener);
+      this.#events[event] = {
+        listeners: prepend ? [listener, existing] : [existing, listener],
+        depth: 0
+      };
+      count = 2;
     }
     else {
-      existing.push(listener);
+      const listeners = this.#writableListeners(event, existing);
+      count = prepend ? listeners.unshift(listener) : listeners.push(listener);
     }
 
-    if (this.#maxListeners > 0) {
-      const count = this.listenerCount(event as keyof Events);
-      if (count > this.#maxListeners) {
-        console.warn(
-          `[Emitter] Possible memory leak detected: ${count} listeners added for event "${String(event)}". ` +
-          "Use setMaxListeners() to increase the limit."
-        );
-      }
+    if (this.#maxListeners > 0 && count > this.#maxListeners) {
+      console.warn(
+        `[Emitter] Possible memory leak detected: ${count} listeners added for event "${String(event)}". ` +
+        "Use setMaxListeners() to increase the limit."
+      );
     }
 
     return this;
@@ -85,19 +99,25 @@ export class Emitter<
       return;
     }
 
-    const index = existing.findIndex(
-      (fn) => fn === listener || fn.listener === listener
-    );
-    if (index === -1) {
-      return;
-    }
+    const { listeners } = existing;
+    for (let i = 0; i < listeners.length; i++) {
+      const fn = listeners[i];
+      if (fn !== listener && fn.listener !== listener) {
+        continue;
+      }
 
-    existing.splice(index, 1);
-    if (existing.length === 0) {
-      delete this.#events[event];
-    }
-    else if (existing.length === 1) {
-      this.#events[event] = existing[0];
+      if (listeners.length === 2) {
+        this.#events[event] = listeners[1 - i];
+      }
+      else {
+        const writable = this.#writableListeners(event, existing);
+        for (let j = i + 1; j < writable.length; j++) {
+          writable[j - 1] = writable[j];
+        }
+        writable.pop();
+      }
+
+      return;
     }
   }
 
@@ -227,9 +247,16 @@ export class Emitter<
       existing(...args);
     }
     else {
-      const listeners = existing.slice();
-      for (let i = 0; i < listeners.length; i++) {
-        listeners[i](...args);
+      const { listeners } = existing;
+      existing.depth++;
+      try {
+        for (let i = 0; i < listeners.length; i++) {
+          const listener = listeners[i];
+          listener(...args);
+        }
+      }
+      finally {
+        existing.depth--;
       }
     }
 
@@ -249,7 +276,7 @@ export class Emitter<
     }
 
     return (
-      typeof existing === "function" ? [existing] : existing.slice()
+      typeof existing === "function" ? [existing] : existing.listeners.slice()
     ) as Events[E][];
   }
 
@@ -261,9 +288,11 @@ export class Emitter<
       return [];
     }
 
-    const slots = typeof existing === "function" ? [existing] : existing;
+    if (typeof existing === "function") {
+      return [existing.listener ?? existing] as Events[E][];
+    }
 
-    return slots.map((fn) => fn.listener ?? fn) as Events[E][];
+    return existing.listeners.map((fn) => fn.listener ?? fn) as Events[E][];
   }
 
   listenerCount<E extends keyof Events>(
@@ -274,7 +303,7 @@ export class Emitter<
       return 0;
     }
 
-    return typeof existing === "function" ? 1 : existing.length;
+    return typeof existing === "function" ? 1 : existing.listeners.length;
   }
 
   getMaxListeners(): number {

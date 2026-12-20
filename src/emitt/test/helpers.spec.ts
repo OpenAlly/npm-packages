@@ -54,6 +54,26 @@ describe("once()", () => {
 });
 
 describe("on()", () => {
+  it("preserves order across queue compaction, refill and drain", async() => {
+    const emitter = new Emitter<Events>();
+    const events = on(emitter, "foo");
+    const first = events.next();
+    for (let i = 0; i < 3000; i++) {
+      emitter.emit("foo", i, "burst");
+    }
+    for (let i = 0; i < 3000; i++) {
+      const result = await (i === 0 ? first : events.next());
+      assert.deepStrictEqual(result.value, [i, "burst"]);
+      if (i === 1600) {
+        emitter.emit("foo", 3000, "refill");
+      }
+    }
+    assert.deepStrictEqual((await events.next()).value, [3000, "refill"]);
+    emitter.emit("foo", 3001, "next");
+    assert.deepStrictEqual((await events.next()).value, [3001, "next"]);
+    await events.return();
+  });
+
   it("yields one tuple per emit() in order", async() => {
     const emitter = new Emitter<Events>();
     const received: unknown[] = [];
