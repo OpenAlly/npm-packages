@@ -1,5 +1,11 @@
 # @openally/servo
 
+## 1.2.1
+
+### Patch Changes
+
+- [#358](https://github.com/OpenAlly/npm-packages/pull/358) [`afe103c`](https://github.com/OpenAlly/npm-packages/commit/afe103ca8a430b4f10f4103784c63e6ff39a45c4) Thanks [@fraxken](https://github.com/fraxken)! - Reduce request processing time and temporary allocations when serving files and in-memory payloads.
+
 ## 1.2.0
 
 ### Minor Changes
