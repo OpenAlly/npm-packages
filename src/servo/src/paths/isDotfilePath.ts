@@ -1,5 +1,6 @@
 // CONSTANTS
 const kWellKnown = ".well-known";
+const kWellKnownPrefix = `${kWellKnown}/`;
 
 /**
  * Exempts a leading `.well-known` segment (RFC 8615).
@@ -7,10 +8,9 @@ const kWellKnown = ".well-known";
 export function isDotfilePath(
   path: string
 ): boolean {
-  const segments = path.split("/");
-  const start = segments[0] === kWellKnown ? 1 : 0;
+  const hiddenRoot = path.startsWith(".") &&
+    path !== kWellKnown &&
+    !path.startsWith(kWellKnownPrefix);
 
-  return segments
-    .slice(start)
-    .some((segment) => segment.startsWith("."));
+  return hiddenRoot || path.includes("/.");
 }

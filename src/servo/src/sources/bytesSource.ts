@@ -2,6 +2,13 @@
 import { contentEtag } from "../http/etag.ts";
 import type { ServoEntry, ServoSource } from "./types.ts";
 
+// CONSTANTS
+const kDisposed = Promise.resolve();
+
+function disposeBytes(): Promise<void> {
+  return kDisposed;
+}
+
 export interface BytesSourceOptions {
   /**
    * `"content"` adds a strong ETag hashed from the bytes, which suits stores
@@ -62,8 +69,6 @@ export function bytesEntry(
         ? bytes
         : bytes.subarray(range.start, range.end + 1);
     },
-    [Symbol.asyncDispose]() {
-      return Promise.resolve();
-    }
+    [Symbol.asyncDispose]: disposeBytes
   };
 }

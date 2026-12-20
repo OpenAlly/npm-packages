@@ -443,6 +443,21 @@ describe("servo", () => {
   });
 
   describe("precompressed", () => {
+    it("should keep encoding preferences separate across requests", async() => {
+      await using www = await createWww();
+      await using server = await serve(www.root, { precompressed: { brotli: true, gzip: true } });
+
+      const headers = ["br", "br", "*, br;q=0", "gzip;q=0, br;q=0", "br"];
+      const responses = await Promise.all(headers.map((value) => server.request("/app.js", {
+        headers: { "accept-encoding": value }
+      })));
+
+      assert.deepStrictEqual(
+        responses.map((res) => res.headers["content-encoding"]),
+        ["br", "br", "gzip", undefined, "br"]
+      );
+    });
+
     it("should serve the brotli sibling to clients that accept it", async() => {
       await using www = await createWww();
       await using server = await serve(www.root, { precompressed: { brotli: true, gzip: true } });

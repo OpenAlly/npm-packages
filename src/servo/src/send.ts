@@ -1,5 +1,4 @@
 // Import Node.js Dependencies
-import { Buffer } from "node:buffer";
 import type {
   IncomingMessage,
   OutgoingHttpHeaders,
@@ -16,6 +15,11 @@ import { resolveContentType } from "./mime/contentTypes.ts";
 import type { ServoEntry } from "./sources/types.ts";
 
 // CONSTANTS
+/**
+ * A handler computes Cache-Control once. A null value means omit the header.
+ * @internal
+ */
+export const kPreparedCache = Symbol("preparedCache");
 const kBodyHeaders = [
   "content-type",
   "content-length",
@@ -79,8 +83,8 @@ export async function send(
   try {
     writeHeaders(res, entry, options);
 
-    const validators = finalValidators(res);
-    if (isFresh(req, validators)) {
+    const validators = finalValidators(req, res);
+    if (validators !== undefined && isFresh(req, validators)) {
       res.statusCode = 304;
       for (const name of kBodyHeaders) {
         res.removeHeader(name);
@@ -95,7 +99,7 @@ export async function send(
     if (
       req.method === "GET" &&
       rangeHeader !== undefined &&
-      ifRangeMatches(req, validators)
+      (validators === undefined || ifRangeMatches(req, validators))
     ) {
       const parsed = parseRange(rangeHeader, entry.size);
       if (parsed === "unsatisfiable") {
@@ -130,13 +134,7 @@ export async function send(
 
     const body = await entry.body(range);
     if (body instanceof Uint8Array) {
-      res.end(
-        Buffer.from(
-          body.buffer,
-          body.byteOffset,
-          body.byteLength
-        )
-      );
+      res.end(body);
 
       return;
     }
@@ -163,7 +161,7 @@ export async function send(
 function writeHeaders(
   res: ServerResponse,
   entry: ServoEntry,
-  options: SendOptions
+  options: SendOptions & { [kPreparedCache]?: string | null; }
 ): void {
   const {
     path = "",
@@ -200,7 +198,8 @@ function writeHeaders(
     }
   }
 
-  const cache = cacheControl(options);
+  const prepared = options[kPreparedCache];
+  const cache = prepared === undefined ? cacheControl(options) : prepared;
   if (cache !== null) {
     setDefault(res, "Cache-Control", cache);
   }
@@ -221,10 +220,25 @@ function writeHeaders(
 }
 
 function finalValidators(
+  req: IncomingMessage,
   res: ServerResponse
-): Validators {
+): Validators | undefined {
+  const { headers } = req;
+  const conditionalRange = req.method === "GET" &&
+    headers.range !== undefined &&
+    headers["if-range"] !== undefined;
+  if (
+    !conditionalRange &&
+    headers["if-none-match"] === undefined &&
+    headers["if-modified-since"] === undefined
+  ) {
+    return undefined;
+  }
+
+  // setHeaders may have replaced either validator.
   const etag = res.getHeader("etag");
-  const lastModified = res.getHeader("last-modified");
+  const needsDate = conditionalRange || headers["if-none-match"] === undefined;
+  const lastModified = needsDate ? res.getHeader("last-modified") : undefined;
 
   return {
     etag: typeof etag === "string"

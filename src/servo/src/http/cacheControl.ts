@@ -22,30 +22,9 @@ export interface CacheControlOptions {
   private?: boolean;
 }
 
-/**
- * Throws the `TypeError` that `cacheControl(options)` would, so options can be
- * checked once up front instead of on every request.
- * @internal
- */
-export function assertCacheControlOptions(
-  options: CacheControlOptions
-): void {
-  const { dev = false, maxAge } = options;
-
-  if (
-    !dev &&
-    maxAge !== undefined &&
-    (typeof maxAge !== "number" || Number.isNaN(maxAge))
-  ) {
-    throw new TypeError(`Invalid maxAge: ${String(maxAge)}`);
-  }
-}
-
 export function cacheControl(
   options: CacheControlOptions
 ): string | null {
-  assertCacheControlOptions(options);
-
   const {
     dev = false,
     maxAge,
@@ -58,6 +37,10 @@ export function cacheControl(
   }
   if (maxAge === undefined) {
     return null;
+  }
+
+  if (typeof maxAge !== "number" || Number.isNaN(maxAge)) {
+    throw new TypeError(`Invalid maxAge: ${String(maxAge)}`);
   }
 
   const seconds = Math.min(

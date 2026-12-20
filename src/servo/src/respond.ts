@@ -7,11 +7,14 @@ import type {
 // Import Internal Dependencies
 import type { Next } from "./types.ts";
 
+// CONSTANTS
+const kDefaultMethods = ["GET", "HEAD"];
+
 /** Returns false and sends 405 with `Allow` for unlisted methods. */
 export function allowMethods(
   req: IncomingMessage,
   res: ServerResponse,
-  methods: string[] = ["GET", "HEAD"]
+  methods: string[] = kDefaultMethods
 ): boolean {
   if (
     req.method !== undefined &&
