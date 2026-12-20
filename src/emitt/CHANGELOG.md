@@ -1,5 +1,11 @@
 # @openally/emitt
 
+## 1.1.1
+
+### Patch Changes
+
+- [#361](https://github.com/OpenAlly/npm-packages/pull/361) [`8c489c6`](https://github.com/OpenAlly/npm-packages/commit/8c489c627205aa7733355e9d32999c00cdd484d6) Thanks [@fraxken](https://github.com/fraxken)! - Speed up event dispatch and async iteration while reducing temporary allocations.
+
 ## 1.1.0
 
 ### Minor Changes

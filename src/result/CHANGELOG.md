@@ -1,5 +1,11 @@
 # @openally/result
 
+## 3.1.1
+
+### Patch Changes
+
+- [#360](https://github.com/OpenAlly/npm-packages/pull/360) [`d89cd03`](https://github.com/OpenAlly/npm-packages/commit/d89cd0300c930a88f9069e9d39054979138fe166) Thanks [@fraxken](https://github.com/fraxken)! - Defer formatting Err stack traces until read, preallocate successful result arrays in combine and combineWithAllErrors, and stop collecting success values after the first error.
+
 ## 3.1.0
 
 ### Minor Changes
