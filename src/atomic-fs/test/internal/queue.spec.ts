@@ -30,9 +30,12 @@ describe("queue", () => {
     ]);
 
     assert.deepStrictEqual(order, [
-      "a:enter", "a:leave",
-      "b:enter", "b:leave",
-      "c:enter", "c:leave"
+      "a:enter",
+      "a:leave",
+      "b:enter",
+      "b:leave",
+      "c:enter",
+      "c:leave"
     ]);
   });
 
@@ -55,7 +58,10 @@ describe("queue", () => {
     ]);
 
     assert.deepStrictEqual(order, [
-      "a:enter", "b:enter", "b:leave", "a:leave"
+      "a:enter",
+      "b:enter",
+      "b:leave",
+      "a:leave"
     ]);
   });
 
@@ -161,8 +167,10 @@ describe("lockPaths", () => {
     ]);
 
     assert.deepStrictEqual(order, [
-      "/link:enter", "/link:leave",
-      "/LINK:enter", "/LINK:leave"
+      "/link:enter",
+      "/link:leave",
+      "/LINK:enter",
+      "/LINK:leave"
     ]);
   });
 

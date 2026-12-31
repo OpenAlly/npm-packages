@@ -69,8 +69,20 @@ describe("safePath", () => {
 
   it("should reject Windows device names in any case and with any extension", () => {
     for (const name of [
-      "CON", "con", "prn", "Aux", "NUL", "com1", "COM9", "lpt1", "LPT9", "com¹",
-      "COM0", "lpt0", "CONIN$", "conout$"
+      "CON",
+      "con",
+      "prn",
+      "Aux",
+      "NUL",
+      "com1",
+      "COM9",
+      "lpt1",
+      "LPT9",
+      "com¹",
+      "COM0",
+      "lpt0",
+      "CONIN$",
+      "conout$"
     ]) {
       assert.strictEqual(rejected(name), "reserved", name);
       assert.strictEqual(rejected(`${name}.txt`), "reserved", `${name}.txt`);

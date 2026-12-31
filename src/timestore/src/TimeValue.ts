@@ -17,7 +17,9 @@ export function tSv<T = any>(
 
   return (value: T): tSvResponse<T> => {
     return {
-      value, ttl, [TSV_SYMBOL]: true
+      value,
+      ttl,
+      [TSV_SYMBOL]: true
     };
   };
 }

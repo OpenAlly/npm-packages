@@ -1,4 +1,5 @@
 // Run with node --trace-gc benchmark/emitter.mjs to inspect collections.
+import console from "node:console";
 import { performance } from "node:perf_hooks";
 import { Emitter, on } from "../src/index.ts";
 

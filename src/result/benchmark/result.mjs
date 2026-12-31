@@ -1,3 +1,4 @@
+import console from "node:console";
 import { performance } from "node:perf_hooks";
 import { Err, Ok, combine, combineWithAllErrors } from "../src/index.ts";
 

@@ -193,7 +193,9 @@ export class TimeStore extends EventEmitter {
 
       const delta = Date.now() - value.timestamp;
       if (delta >= value.ttl) {
+        this.#identifiers.delete(identifier);
         this.emit(TimeStore.Expired, identifier);
+        this.#customEventEmitter?.emit(TimeStore.Expired, identifier);
       }
       else {
         this.#setNewUpfrontIdentifier(identifier, value.ttl - delta);

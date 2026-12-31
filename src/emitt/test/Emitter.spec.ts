@@ -22,14 +22,14 @@ describe("Emitter", () => {
     let nested = false;
     emitter.on("bar", () => {
       calls.push("first");
-      if (!nested) {
+      if (nested) {
+        emitter.off("bar", last);
+      }
+      else {
         nested = true;
         emitter.emit("bar");
         emitter.prependListener("bar", () => calls.push("new"));
         emitter.emit("bar");
-      }
-      else {
-        emitter.off("bar", last);
       }
     });
     emitter.on("bar", () => calls.push("middle"));
@@ -38,9 +38,14 @@ describe("Emitter", () => {
     emitter.emit("bar");
     assert.deepStrictEqual(calls, [
       "first",
-      "first", "middle", "last",
-      "new", "first", "middle",
-      "middle", "last"
+      "first",
+      "middle",
+      "last",
+      "new",
+      "first",
+      "middle",
+      "middle",
+      "last"
     ]);
   });
 
