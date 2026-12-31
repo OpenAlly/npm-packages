@@ -1,6 +1,6 @@
 {
   "name": "@openally/collector",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Collect timings and failures of synchronous and asynchronous operations",
   "type": "module",
   "exports": "./dist/index.js",

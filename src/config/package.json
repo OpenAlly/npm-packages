@@ -1,6 +1,6 @@
 {
   "name": "@openally/config",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Reactive configuration loader",
   "exports": "./dist/index.js",
   "type": "module",
