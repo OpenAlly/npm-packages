@@ -12,7 +12,7 @@ import {
   ensureDirectory,
   syncDirectory
 } from "../../internal/paths.ts";
-import { lockPaths } from "../../internal/queue.ts";
+import { lockPath } from "../../internal/queue.ts";
 import { resolveRetry } from "../../internal/retry.ts";
 import { withTemporary } from "../../internal/temporary.ts";
 import { resolveTemporaryNaming } from "../../naming.ts";
@@ -46,11 +46,8 @@ export async function stageAndCommit(
   const retry = resolveRetry(options.retry);
 
   signal?.throwIfAborted();
-  using lock = await lockPaths(
-    fs,
-    [path.resolve(target)]
-  );
-  const [truename] = lock.truenames;
+  using lock = await lockPath(fs, path.resolve(target));
+  const { truename } = lock;
 
   signal?.throwIfAborted();
   await ensureDirectory(fs, truename, mkdir);

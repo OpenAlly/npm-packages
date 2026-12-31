@@ -2,7 +2,7 @@ import { constants, PerformanceObserver } from "node:perf_hooks";
 import { setImmediate } from "node:timers/promises";
 
 import { AtomicFile } from "../src/index.ts";
-import { lockPaths } from "../src/internal/queue.ts";
+import { lockPath } from "../src/internal/queue.ts";
 import { tempWorkspace } from "../test/helpers/tempWorkspace.ts";
 
 const events = [];
@@ -60,7 +60,7 @@ const fs = {
 const mock = new AtomicFile({ fs });
 
 await measure("lock", 100000, async() => {
-  using lock = await lockPaths(fs, [target]);
+  using lock = await lockPath(fs, target);
 });
 await measure("mock write", 30000, () => mock.write(target, data));
 
