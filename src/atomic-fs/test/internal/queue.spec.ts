@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { describe, it } from "node:test";
 
 // Import Internal Dependencies
-import { acquire, acquireAll, lockPaths, pending } from "../../src/internal/queue.ts";
+import { acquire, acquireAll, lockPath, lockPaths, pending } from "../../src/internal/queue.ts";
 import { always } from "../helpers/fsStub.ts";
 import { tempWorkspace } from "../helpers/tempWorkspace.ts";
 
@@ -155,7 +155,9 @@ describe("lockPaths", () => {
       spelling: string,
       delay: number
     ) {
-      using _lock = await lockPaths(fs, [spelling]);
+      using _lock = spelling === "/link"
+        ? await lockPath(fs, spelling)
+        : await lockPaths(fs, [spelling, "/other"]);
       order.push(`${spelling}:enter`);
       await sleep(delay);
       order.push(`${spelling}:leave`);
@@ -177,6 +179,8 @@ describe("lockPaths", () => {
   it("should release what it took and rethrow when realpath fails", async() => {
     const fs = { realpath: always("ELOOP") };
 
+    await assert.rejects(() => lockPath(fs, "/loop"), { code: "ELOOP" });
+    assert.strictEqual(pending(), 0);
     await assert.rejects(() => lockPaths(fs, ["/loop"]), { code: "ELOOP" });
 
     using _lock = await lockPaths(nodeFs, ["/loop"]);

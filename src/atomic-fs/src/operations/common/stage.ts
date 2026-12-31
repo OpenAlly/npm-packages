@@ -12,7 +12,7 @@ import {
   ensureDirectory,
   syncDirectory
 } from "../../internal/paths.ts";
-import { lockPaths } from "../../internal/queue.ts";
+import { lockPath } from "../../internal/queue.ts";
 import { resolveRetry } from "../../internal/retry.ts";
 import { withTemporary } from "../../internal/temporary.ts";
 import { resolveTemporaryNaming } from "../../naming.ts";
@@ -46,17 +46,16 @@ export async function stageAndCommit(
   const retry = resolveRetry(options.retry);
 
   signal?.throwIfAborted();
-  using lock = await lockPaths(
-    fs,
-    [path.resolve(target)]
-  );
-  const [truename] = lock.truenames;
+  using lock = await lockPath(fs, path.resolve(target));
+  const { truename } = lock;
 
   signal?.throwIfAborted();
-  await ensureDirectory(fs, truename, mkdir);
+  if (mkdir) {
+    await ensureDirectory(fs, truename);
+  }
   const ownership = await resolveOwnership(fs, truename, options);
 
-  return withTemporary({ fs, cleanupOnExit }, naming.create(truename), async(tmpfile) => {
+  const committed = await withTemporary({ fs, cleanupOnExit }, naming.create(truename), async(tmpfile) => {
     signal?.throwIfAborted();
     const handle = await fs.open(
       tmpfile,
@@ -64,7 +63,9 @@ export async function stageAndCommit(
       ownership.mode ?? 0o666
     );
     try {
-      await tmpfileCreated?.(tmpfile);
+      if (tmpfileCreated !== undefined) {
+        await tmpfileCreated(tmpfile);
+      }
 
       signal?.throwIfAborted();
       await handle.writeFile(
@@ -80,29 +81,36 @@ export async function stageAndCommit(
       await handle.close();
     }
 
-    await applyOwnership(
-      fs,
-      tmpfile,
-      ownership
-    );
+    if (ownership.mode !== undefined || ownership.chown !== null) {
+      await applyOwnership(
+        fs,
+        tmpfile,
+        ownership
+      );
+    }
 
     signal?.throwIfAborted();
-    const committed = await commit(
+
+    return commit(
       { fs, retry },
       tmpfile,
       truename
     );
-    if (committed && fsyncDirectory) {
-      await syncDirectory(fs, truename);
-    }
-
-    return committed;
   });
+  if (committed && fsyncDirectory) {
+    await syncDirectory(fs, truename);
+  }
+
+  return committed;
 }
 
 function toBytes(
   data: ArrayBufferView
 ): Uint8Array {
+  if (data instanceof Uint8Array) {
+    return data;
+  }
+
   return new Uint8Array(
     data.buffer,
     data.byteOffset,

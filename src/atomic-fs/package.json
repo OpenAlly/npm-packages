@@ -8,6 +8,7 @@
     "node": ">=24.x"
   },
   "scripts": {
+    "bench": "node --expose-gc --max-semi-space-size=2 bench/run.mjs",
     "build": "tsc -b",
     "prepublishOnly": "npm run test-export",
     "test-only": "node --test \"./test/**/*.spec.ts\"",

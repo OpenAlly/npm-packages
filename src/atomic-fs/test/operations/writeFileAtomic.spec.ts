@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // Import Internal Dependencies
+import { pending } from "../../src/internal/queue.ts";
 import { defaultTemporaryNaming, temporaryNaming, writeFileAtomic } from "../../src/index.ts";
 import { always, failTimes, fsStub } from "../helpers/fsStub.ts";
 import { exists, tempWorkspace } from "../helpers/tempWorkspace.ts";
@@ -50,6 +51,17 @@ describe("writeFileAtomic", () => {
       await writeFileAtomic(target, view);
 
       assert.deepStrictEqual([...await fs.readFile(target)], [1, 2, 3]);
+    });
+
+    it("should respect slices of Buffers and DataViews", async() => {
+      await using workspace = await tempWorkspace();
+      const target = workspace.resolve("slice.bin");
+      const bytes = Buffer.from([0, 1, 2, 3]);
+
+      for (const view of [bytes.subarray(1, 3), new DataView(bytes.buffer, bytes.byteOffset + 1, 2)]) {
+        await writeFileAtomic(target, view);
+        assert.deepStrictEqual([...await fs.readFile(target)], [1, 2]);
+      }
     });
 
     it("should write every byte of a non-octet typed array", async() => {
@@ -330,7 +342,35 @@ describe("writeFileAtomic", () => {
     });
   });
 
+  it("should skip removal after rename consumes the temporary file", async() => {
+    await using workspace = await tempWorkspace();
+    const stub = fsStub();
+
+    await writeFileAtomic(workspace.resolve("note.txt"), "ok", { fs: stub });
+
+    assert.ok(stub.calls.includes("rename"));
+    assert.ok(!stub.calls.includes("rm"));
+  });
+
   describe("concurrency", () => {
+    it("should hold both locks while the temporary file is open", async() => {
+      await using workspace = await tempWorkspace();
+      const target = workspace.resolve("note.txt");
+      let second: Promise<void> | undefined;
+
+      await writeFileAtomic(target, "first", {
+        async tmpfileCreated() {
+          await Promise.resolve();
+          assert.strictEqual(pending(), 2);
+          second = writeFileAtomic(target, "second");
+        }
+      });
+      await second;
+
+      assert.strictEqual(await workspace.read("note.txt"), "second");
+      assert.strictEqual(pending(), 0);
+    });
+
     it("should serialize writes to the same target", async() => {
       await using workspace = await tempWorkspace();
       const target = workspace.resolve("note.txt");
@@ -343,7 +383,7 @@ describe("writeFileAtomic", () => {
       );
 
       const written = await workspace.read("note.txt");
-      assert.match(written, /^(payload-\d+)+$/);
+      assert.strictEqual(written, "payload-19".repeat(200));
       assert.deepStrictEqual(await workspace.entries(), ["note.txt"]);
     });
 

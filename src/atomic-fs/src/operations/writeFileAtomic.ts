@@ -6,14 +6,16 @@ import type {
   WriteFileAtomicOptions
 } from "../types.ts";
 
+const kDefaults = { commit: replaceCommit };
+
 export async function writeFileAtomic(
   target: string,
   data: AtomicData,
-  options: WriteFileAtomicOptions = {}
+  options: WriteFileAtomicOptions | undefined = undefined
 ): Promise<void> {
   await stageAndCommit(
     target,
     data,
-    { ...options, commit: replaceCommit }
+    options === undefined ? kDefaults : { ...options, commit: replaceCommit }
   );
 }

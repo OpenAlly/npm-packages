@@ -46,13 +46,11 @@ export async function renameFileAtomic(
   const [source, destination] = lock.truenames;
 
   signal?.throwIfAborted();
-  await ensureDirectory(
-    fs,
-    destination,
-    mkdir
-  );
+  if (mkdir) {
+    await ensureDirectory(fs, destination);
+    signal?.throwIfAborted();
+  }
 
-  signal?.throwIfAborted();
   try {
     return await commit(
       { fs, retry },

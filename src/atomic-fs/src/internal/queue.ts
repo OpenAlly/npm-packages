@@ -8,11 +8,13 @@ const kTails = new Map<string, Promise<void>>();
 export async function acquire(
   key: string
 ): Promise<Disposable> {
-  const previous = kTails.get(key) ?? Promise.resolve();
+  const previous = kTails.get(key);
   const { promise: tail, resolve: release } = Promise.withResolvers<void>();
   kTails.set(key, tail);
 
-  await previous;
+  if (previous !== undefined) {
+    await previous;
+  }
 
   return {
     [Symbol.dispose]() {
@@ -37,6 +39,25 @@ export async function acquireAll(
   }
 
   return stack.move();
+}
+
+// Writes need both lock namespaces, but no sorting or deduplication.
+export async function lockPath(
+  fs: Pick<AtomicFs, "realpath">,
+  absolute: string
+): Promise<Disposable & { truename: string; }> {
+  using stack = new DisposableStack();
+
+  stack.use(await acquire(absolute));
+  const truename = await truePath(fs, absolute);
+  stack.use(await acquire(`${kTruePrefix}${truename}`));
+
+  const held = stack.move();
+
+  return {
+    truename,
+    [Symbol.dispose]: () => held.dispose()
+  };
 }
 
 export type PathLock = Disposable & {

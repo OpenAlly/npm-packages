@@ -28,12 +28,30 @@ describe("writeFileIfAbsent", () => {
     assert.strictEqual(await workspace.read("note.txt"), "previous");
   });
 
+  it("should still run the creation hook and propagate errors for occupied targets", async() => {
+    await using workspace = await tempWorkspace();
+    const target = await workspace.write("note.txt", "previous");
+
+    await assert.rejects(writeFileIfAbsent(target, "next", {
+      tmpfileCreated() {
+        throw new Error("hook failed");
+      }
+    }), /hook failed/);
+
+    assert.strictEqual(await workspace.read("note.txt"), "previous");
+    assert.deepStrictEqual(await workspace.entries(), ["note.txt"]);
+  });
+
   it("should leave no temporary file behind either way", async() => {
     await using workspace = await tempWorkspace();
     const target = workspace.resolve("note.txt");
 
-    await writeFileIfAbsent(target, "first");
-    await writeFileIfAbsent(target, "second");
+    const stub = fsStub();
+
+    await writeFileIfAbsent(target, "first", { fs: stub });
+    assert.ok(!stub.calls.includes("rm"));
+    await writeFileIfAbsent(target, "second", { fs: stub });
+    assert.strictEqual(stub.calls.filter((call) => call === "rm").length, 1);
 
     assert.deepStrictEqual(await workspace.entries(), ["note.txt"]);
   });
