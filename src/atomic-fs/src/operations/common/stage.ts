@@ -50,7 +50,9 @@ export async function stageAndCommit(
   const { truename } = lock;
 
   signal?.throwIfAborted();
-  await ensureDirectory(fs, truename, mkdir);
+  if (mkdir) {
+    await ensureDirectory(fs, truename);
+  }
   const ownership = await resolveOwnership(fs, truename, options);
 
   const committed = await withTemporary({ fs, cleanupOnExit }, naming.create(truename), async(tmpfile) => {
@@ -61,7 +63,9 @@ export async function stageAndCommit(
       ownership.mode ?? 0o666
     );
     try {
-      await tmpfileCreated?.(tmpfile);
+      if (tmpfileCreated !== undefined) {
+        await tmpfileCreated(tmpfile);
+      }
 
       signal?.throwIfAborted();
       await handle.writeFile(
@@ -77,13 +81,16 @@ export async function stageAndCommit(
       await handle.close();
     }
 
-    await applyOwnership(
-      fs,
-      tmpfile,
-      ownership
-    );
+    if (ownership.mode !== undefined || ownership.chown !== null) {
+      await applyOwnership(
+        fs,
+        tmpfile,
+        ownership
+      );
+    }
 
     signal?.throwIfAborted();
+
     return commit(
       { fs, retry },
       tmpfile,
@@ -100,6 +107,10 @@ export async function stageAndCommit(
 function toBytes(
   data: ArrayBufferView
 ): Uint8Array {
+  if (data instanceof Uint8Array) {
+    return data;
+  }
+
   return new Uint8Array(
     data.buffer,
     data.byteOffset,

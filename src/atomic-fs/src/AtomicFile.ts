@@ -36,45 +36,36 @@ export class AtomicFile {
   write(
     target: string,
     data: AtomicData,
-    options: WriteFileAtomicOptions = {}
+    options: WriteFileAtomicOptions = this.#options
   ): Promise<void> {
     return writeFileAtomic(
       target,
       data,
-      {
-        ...this.#options,
-        ...options
-      }
+      options === this.#options ? options : { ...this.#options, ...options }
     );
   }
 
   writeIfAbsent(
     target: string,
     data: AtomicData,
-    options: WriteFileAtomicOptions = {}
+    options: WriteFileAtomicOptions = this.#options
   ): Promise<boolean> {
     return writeFileIfAbsent(
       target,
       data,
-      {
-        ...this.#options,
-        ...options
-      }
+      options === this.#options ? options : { ...this.#options, ...options }
     );
   }
 
   rename(
     from: string,
     to: string,
-    options: RenameFileAtomicOptions = {}
+    options: RenameFileAtomicOptions = this.#options
   ): Promise<boolean> {
     return renameFileAtomic(
       from,
       to,
-      {
-        ...this.#options,
-        ...options
-      }
+      options === this.#options ? options : { ...this.#options, ...options }
     );
   }
 

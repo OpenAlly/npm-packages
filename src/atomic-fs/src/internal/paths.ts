@@ -20,17 +20,11 @@ export async function truePath(
   }
 }
 
-export async function ensureDirectory(
+export function ensureDirectory(
   fs: AtomicFs,
-  target: string,
-  mkdir: boolean
-): Promise<void> {
-  if (mkdir) {
-    await fs.mkdir(
-      path.dirname(target),
-      { recursive: true }
-    );
-  }
+  target: string
+): Promise<string | undefined> {
+  return fs.mkdir(path.dirname(target), { recursive: true });
 }
 
 export function syncFile(

@@ -6,14 +6,16 @@ import type {
   WriteFileAtomicOptions
 } from "../types.ts";
 
+const kDefaults = { commit: exclusiveCommit };
+
 export function writeFileIfAbsent(
   target: string,
   data: AtomicData,
-  options: WriteFileAtomicOptions = {}
+  options: WriteFileAtomicOptions | undefined = undefined
 ): Promise<boolean> {
   return stageAndCommit(
     target,
     data,
-    { ...options, commit: exclusiveCommit }
+    options === undefined ? kDefaults : { ...options, commit: exclusiveCommit }
   );
 }

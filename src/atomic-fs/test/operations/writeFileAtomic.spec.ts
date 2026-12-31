@@ -53,6 +53,17 @@ describe("writeFileAtomic", () => {
       assert.deepStrictEqual([...await fs.readFile(target)], [1, 2, 3]);
     });
 
+    it("should respect slices of Buffers and DataViews", async() => {
+      await using workspace = await tempWorkspace();
+      const target = workspace.resolve("slice.bin");
+      const bytes = Buffer.from([0, 1, 2, 3]);
+
+      for (const view of [bytes.subarray(1, 3), new DataView(bytes.buffer, bytes.byteOffset + 1, 2)]) {
+        await writeFileAtomic(target, view);
+        assert.deepStrictEqual([...await fs.readFile(target)], [1, 2]);
+      }
+    });
+
     it("should write every byte of a non-octet typed array", async() => {
       await using workspace = await tempWorkspace();
       const target = workspace.resolve("floats.bin");
