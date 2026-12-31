@@ -1,6 +1,6 @@
 // Import Node.js Dependencies
 import { EventEmitter, once } from "node:events";
-import { describe, it, mock } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert";
 import * as timers from "node:timers/promises";
 
@@ -38,7 +38,9 @@ describe("TimeStore", () => {
       const expectedIdentifier = "foobar";
 
       const store = new TimeStore({
-        ttl: 100, eventEmitter, keepEventLoopAlive: true
+        ttl: 100,
+        eventEmitter,
+        keepEventLoopAlive: true
       });
       store.add(expectedIdentifier);
 
@@ -53,29 +55,20 @@ describe("TimeStore", () => {
       }
     });
 
-    it("should expire all identifiers on process exit if expireIdentifiersOnProcessExit is on", async() => {
-      const processExitStub = mock.method(process, "exit", () => void 0);
-      const ttl = 100;
+    it("should expire all identifiers on process exit if expireIdentifiersOnProcessExit is on", () => {
+      const listeners = new Set(process.listeners("exit"));
+      const store = new TimeStore({ expireIdentifiersOnProcessExit: true });
+      const onExit = process.listeners("exit").find((listener) => !listeners.has(listener));
+      assert.ok(onExit);
+      process.off("exit", onExit);
 
-      try {
-        const store = new TimeStore({
-          ttl, expireIdentifiersOnProcessExit: true
-        });
-        const counter = new EventListener(store, TimeStore.Expired);
+      const expired: number[] = [];
+      store.on(TimeStore.Expired, (id) => expired.push(id));
+      store.add(1).add(2);
+      onExit(0);
 
-        const numberOfElements = 5;
-        for (let id = 0; id < numberOfElements; id++) {
-          store.add(faker.string.alpha(10));
-        }
-        setImmediate(() => process.exit(1));
-
-        await timers.setTimeout(safeTTL(ttl));
-
-        assert.equal(counter.listenerCount, numberOfElements);
-      }
-      finally {
-        processExitStub.mock.restore();
-      }
+      assert.deepEqual(expired, [1, 2]);
+      assert.equal(store.size, 0);
     });
   });
 
@@ -115,6 +108,23 @@ describe("TimeStore", () => {
   });
 
   describe("add", () => {
+    it("should remove every identifier that expires during the same timer tick", (t) => {
+      t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+      const eventEmitter = new EventEmitter();
+      const store = new TimeStore({ ttl: 100, keepEventLoopAlive: true, eventEmitter });
+      const expired: number[] = [];
+      const forwarded: number[] = [];
+      store.on(TimeStore.Expired, (id) => expired.push(id));
+      eventEmitter.on(TimeStore.Expired, (id) => forwarded.push(id));
+      store.add(1).add(2).add(3);
+
+      t.mock.timers.tick(100);
+
+      assert.equal(store.size, 0);
+      assert.deepEqual(forwarded, expired);
+      assert.deepEqual(expired.sort(), [1, 2, 3]);
+    });
+
     it("should Expire one identifier after the given default TTL class time", async() => {
       const firedIdentifier = faker.string.alpha(10);
       const ttl = 100;

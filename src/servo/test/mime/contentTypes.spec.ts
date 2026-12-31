@@ -94,9 +94,41 @@ describe("contentType", () => {
 
   it("should cover the required extensions", () => {
     const required = [
-      "html", "htm", "css", "js", "mjs", "cjs", "json", "map", "wasm", "txt", "md", "xml", "csv", "svg",
-      "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "woff", "woff2", "ttf", "otf",
-      "mp3", "ogg", "wav", "mp4", "webm", "glb", "gltf", "pdf", "zip"
+      "html",
+      "htm",
+      "css",
+      "js",
+      "mjs",
+      "cjs",
+      "json",
+      "map",
+      "wasm",
+      "txt",
+      "md",
+      "xml",
+      "csv",
+      "svg",
+      "png",
+      "jpg",
+      "jpeg",
+      "gif",
+      "webp",
+      "avif",
+      "bmp",
+      "ico",
+      "woff",
+      "woff2",
+      "ttf",
+      "otf",
+      "mp3",
+      "ogg",
+      "wav",
+      "mp4",
+      "webm",
+      "glb",
+      "gltf",
+      "pdf",
+      "zip"
     ];
     for (const extension of required) {
       assert.ok(`.${extension}` in DEFAULT_CONTENT_TYPES, extension);

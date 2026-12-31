@@ -127,7 +127,8 @@ export default class EphemeralMap<K extends TimeStoreIdentifier, V> extends Even
   }
 
   emplace(
-    key: K, handler: EmplaceHandler<K, V>
+    key: K,
+    handler: EmplaceHandler<K, V>
   ): V | undefined {
     const oldValue = this.get(key);
     if (typeof oldValue !== "undefined" && handler.update) {

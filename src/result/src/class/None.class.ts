@@ -31,7 +31,8 @@ export class NoneImpl {
 
   mapOr<T2>(
     default_: T2,
-    _mapper: unknown): T2 {
+    _mapper: unknown
+  ): T2 {
     return default_;
   }
 
