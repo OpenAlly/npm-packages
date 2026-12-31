@@ -49,23 +49,31 @@ export type TemporaryContext = {
   cleanupOnExit: boolean;
 };
 
-export async function withTemporary<T>(
+// A successful commit consumes the temporary name by rename or unlink.
+export async function withTemporary(
   context: TemporaryContext,
   tmpfile: string,
-  run: (tmpfile: string) => Promise<T>
-): Promise<T> {
+  run: (tmpfile: string) => Promise<boolean>
+): Promise<boolean> {
   if (context.cleanupOnExit) {
     track(tmpfile);
   }
 
+  let consumed = false;
   try {
-    return await run(tmpfile);
+    consumed = await run(tmpfile);
+
+    return consumed;
   }
   finally {
-    untrack(tmpfile);
-    await context.fs.rm(
-      tmpfile,
-      { force: true }
-    ).catch(() => void 0);
+    if (context.cleanupOnExit) {
+      untrack(tmpfile);
+    }
+    if (!consumed) {
+      await context.fs.rm(
+        tmpfile,
+        { force: true }
+      ).catch(() => void 0);
+    }
   }
 }

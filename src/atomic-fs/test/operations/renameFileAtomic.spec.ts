@@ -137,6 +137,7 @@ describe("renameFileAtomic", () => {
       assert.strictEqual(await workspace.read("to.txt"), "payload");
       assert.strictEqual(await exists(source), false);
       assert.ok(stub.calls.includes("copyFile"));
+      assert.ok(!stub.calls.includes("rm"));
       assert.deepStrictEqual(await workspace.entries(), ["to.txt"]);
     });
 

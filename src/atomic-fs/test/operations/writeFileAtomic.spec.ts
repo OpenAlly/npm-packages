@@ -331,6 +331,16 @@ describe("writeFileAtomic", () => {
     });
   });
 
+  it("should skip removal after rename consumes the temporary file", async() => {
+    await using workspace = await tempWorkspace();
+    const stub = fsStub();
+
+    await writeFileAtomic(workspace.resolve("note.txt"), "ok", { fs: stub });
+
+    assert.ok(stub.calls.includes("rename"));
+    assert.ok(!stub.calls.includes("rm"));
+  });
+
   describe("concurrency", () => {
     it("should hold both locks while the temporary file is open", async() => {
       await using workspace = await tempWorkspace();

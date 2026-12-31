@@ -32,8 +32,12 @@ describe("writeFileIfAbsent", () => {
     await using workspace = await tempWorkspace();
     const target = workspace.resolve("note.txt");
 
-    await writeFileIfAbsent(target, "first");
-    await writeFileIfAbsent(target, "second");
+    const stub = fsStub();
+
+    await writeFileIfAbsent(target, "first", { fs: stub });
+    assert.ok(!stub.calls.includes("rm"));
+    await writeFileIfAbsent(target, "second", { fs: stub });
+    assert.strictEqual(stub.calls.filter((call) => call === "rm").length, 1);
 
     assert.deepStrictEqual(await workspace.entries(), ["note.txt"]);
   });
