@@ -56,7 +56,7 @@ export async function stageAndCommit(
   await ensureDirectory(fs, truename, mkdir);
   const ownership = await resolveOwnership(fs, truename, options);
 
-  return withTemporary({ fs, cleanupOnExit }, naming.create(truename), async(tmpfile) => {
+  return await withTemporary({ fs, cleanupOnExit }, naming.create(truename), async(tmpfile) => {
     signal?.throwIfAborted();
     const handle = await fs.open(
       tmpfile,

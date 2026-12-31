@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // Import Internal Dependencies
+import { pending } from "../../src/internal/queue.ts";
 import { defaultTemporaryNaming, temporaryNaming, writeFileAtomic } from "../../src/index.ts";
 import { always, failTimes, fsStub } from "../helpers/fsStub.ts";
 import { exists, tempWorkspace } from "../helpers/tempWorkspace.ts";
@@ -331,6 +332,24 @@ describe("writeFileAtomic", () => {
   });
 
   describe("concurrency", () => {
+    it("should hold both locks while the temporary file is open", async() => {
+      await using workspace = await tempWorkspace();
+      const target = workspace.resolve("note.txt");
+      let second: Promise<void> | undefined;
+
+      await writeFileAtomic(target, "first", {
+        async tmpfileCreated() {
+          await Promise.resolve();
+          assert.strictEqual(pending(), 2);
+          second = writeFileAtomic(target, "second");
+        }
+      });
+      await second;
+
+      assert.strictEqual(await workspace.read("note.txt"), "second");
+      assert.strictEqual(pending(), 0);
+    });
+
     it("should serialize writes to the same target", async() => {
       await using workspace = await tempWorkspace();
       const target = workspace.resolve("note.txt");
@@ -343,7 +362,7 @@ describe("writeFileAtomic", () => {
       );
 
       const written = await workspace.read("note.txt");
-      assert.match(written, /^(payload-\d+)+$/);
+      assert.strictEqual(written, "payload-19".repeat(200));
       assert.deepStrictEqual(await workspace.entries(), ["note.txt"]);
     });
 
